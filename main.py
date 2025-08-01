@@ -26,7 +26,7 @@ except FileNotFoundError:
 
 # Track previous status for alerting
 previous_status = {}
-check_count = 0  # Initialize check counter
+check_count = 0  
 
 # Load sites
 with open("sites.json") as f:
