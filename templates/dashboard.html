@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uptime Monitor Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h3 {
+            color: #5a67d8;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2d3748;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #718096;
+            margin-top: 5px;
+        }
+        
+        .site-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .site-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            transition: background 0.2s ease;
+        }
+        
+        .site-item:hover {
+            background: #f7fafc;
+        }
+        
+        .site-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .status-up { background: #48bb78; }
+        .status-down { background: #f56565; }
+        .status-unstable { background: #ed8936; }
+        
+        .site-metrics {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9rem;
+            color: #718096;
+        }
+        
+        .chart-container {
+            grid-column: 1 / -1;
+            height: 400px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #718096;
+        }
+        
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #5a67d8;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(90, 103, 216, 0.4);
+            transition: all 0.3s ease;
+        }
+        
+        .refresh-btn:hover {
+            background: #4c51bf;
+            transform: scale(1.1);
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Uptime Monitor Dashboard</h1>
+            <p>Real-time website monitoring and analytics</p>
+        </div>
+        
+        <div class="dashboard-grid">
+            <!-- Summary Stats -->
+            <div class="card">
+                <h3>📊 Overview</h3>
+                <div class="stats-grid" id="summary-stats">
+                    <div class="loading">Loading stats...</div>
+                </div>
+            </div>
+            
+            <!-- Live Status -->
+            <div class="card">
+                <h3>🔴 Live Status</h3>
+                <div class="site-list" id="live-sites">
+                    <div class="loading">Loading live data...</div>
+                </div>
+            </div>
+            
+            <!-- Recent Incidents -->
+            <div class="card">
+                <h3>🚨 Recent Incidents</h3>
+                <div class="site-list" id="recent-incidents">
+                    <div class="loading">Loading incidents...</div>
+                </div>
+            </div>
+            
+            <!-- Dependencies -->
+            <div class="card">
+                <h3>🔗 Critical Sites</h3>
+                <div class="site-list" id="critical-sites">
+                    <div class="loading">Loading dependencies...</div>
+                </div>
+            </div>
+            
+            <!-- Chart -->
+            <div class="card chart-container">
+                <h3>📈 Success Rate Trends (24h)</h3>
+                <canvas id="trendsChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <button class="refresh-btn" onclick="refreshData()" title="Refresh Data">
+        🔄
+    </button>
+    
+    <script>
+        let trendsChart = null;
+        
+        async function fetchData(endpoint) {
+            try {
+                const response = await fetch(`/api/${endpoint}`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return await response.json();
+            } catch (error) {
+                console.error(`Error fetching ${endpoint}:`, error);
+                return null;
+            }
+        }
+        
+        function updateSummaryStats(data) {
+            const container = document.getElementById('summary-stats');
+            if (!data || data.error) {
+                container.innerHTML = '<div class="error">Error loading stats</div>';
+                return;
+            }
+            
+            const summary = data.summary;
+            container.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-value">${summary.total_sites}</div>
+                    <div class="stat-label">Total Sites</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${summary.avg_success_rate}%</div>
+                    <div class="stat-label">Avg Uptime</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${summary.total_checks}</div>
+                    <div class="stat-label">Total Checks</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${summary.total_failures}</div>
+                    <div class="stat-label">Total Failures</div>
+                </div>
+            `;
+        }
+        
+        function updateLiveStatus(data) {
+            const container = document.getElementById('live-sites');
+            if (!data || data.error) {
+                container.innerHTML = '<div class="error">Error loading live data</div>';
+                return;
+            }
+            
+            if (data.sites.length === 0) {
+                container.innerHTML = '<div class="loading">No recent data available</div>';
+                return;
+            }
+            
+            container.innerHTML = data.sites.map(site => {
+                const statusClass = site.unstable ? 'status-unstable' : (site.status ? 'status-up' : 'status-down');
+                const statusText = site.unstable ? 'UNSTABLE' : (site.status ? 'UP' : 'DOWN');
+                
+                return `
+                    <div class="site-item">
+                        <div class="site-status">
+                            <div class="status-indicator ${statusClass}"></div>
+                            <strong>${new URL(site.url).hostname}</strong>
+                        </div>
+                        <div class="site-metrics">
+                            <span>${statusText}</span>
+                            <span>${Math.round(site.latency)}ms</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function updateRecentIncidents(data) {
+            const container = document.getElementById('recent-incidents');
+            if (!data || data.error) {
+                container.innerHTML = '<div class="error">Error loading incidents</div>';
+                return;
+            }
+            
+            if (data.recent_incidents.length === 0) {
+                container.innerHTML = '<div class="loading">No recent incidents 🎉</div>';
+                return;
+            }
+            
+            container.innerHTML = data.recent_incidents.slice(0, 10).map(incident => `
+                <div class="site-item">
+                    <div class="site-status">
+                        <div class="status-indicator status-down"></div>
+                        <strong>${new URL(incident.url).hostname}</strong>
+                    </div>
+                    <div class="site-metrics">
+                        <span>${new Date(incident.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function updateCriticalSites(data) {
+            const container = document.getElementById('critical-sites');
+            if (!data || data.error) {
+                container.innerHTML = '<div class="error">Error loading dependencies</div>';
+                return;
+            }
+            
+            if (data.critical_sites.length === 0) {
+                container.innerHTML = '<div class="loading">No dependency data available</div>';
+                return;
+            }
+            
+            container.innerHTML = data.critical_sites.slice(0, 10).map((site, index) => `
+                <div class="site-item">
+                    <div class="site-status">
+                        <strong>#${index + 1} ${new URL(site.url).hostname}</strong>
+                    </div>
+                    <div class="site-metrics">
+                        <span>Impact: ${site.impact_score}</span>
+                        <span>Priority: ${site.priority}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        async function updateChart() {
+            const data = await fetchData('chart-data');
+            if (!data || data.error || data.data.length === 0) return;
+            
+            const ctx = document.getElementById('trendsChart').getContext('2d');
+            
+            // Group data by URL
+            const sites = {};
+            data.data.forEach(item => {
+                if (!sites[item.url]) {
+                    sites[item.url] = { labels: [], data: [] };
+                }
+                sites[item.url].labels.push(new Date(item.timestamp).toLocaleTimeString());
+                sites[item.url].data.push(item.success_rate);
+            });
+            
+            // Prepare chart data
+            const labels = [...new Set(data.data.map(item => new Date(item.timestamp).toLocaleTimeString()))].sort();
+            const datasets = Object.keys(sites).map((url, index) => {
+                const colors = ['#4299e1', '#48bb78', '#ed8936', '#9f7aea', '#f56565'];
+                return {
+                    label: new URL(url).hostname,
+                    data: sites[url].data,
+                    borderColor: colors[index % colors.length],
+                    backgroundColor: colors[index % colors.length] + '20',
+                    tension: 0.4
+                };
+            });
+            
+            if (trendsChart) {
+                trendsChart.destroy();
+            }
+            
+            trendsChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function refreshData() {
+            const [stats, live, dependencies] = await Promise.all([
+                fetchData('stats'),
+                fetchData('live'),
+                fetchData('dependencies')
+            ]);
+            
+            updateSummaryStats(stats);
+            updateLiveStatus(live);
+            updateRecentIncidents(stats);
+            updateCriticalSites(dependencies);
+            updateChart();
+        }
+        
+        // Initial load
+        refreshData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(refreshData, 30000);
+    </script>
+</body>
+</html>
